@@ -32,6 +32,10 @@ vm.extensionManager.loadExtensionIdSync('twplusactorstate');
 
 Pass `files` to keep the YAML files elsewhere, such as in the open project folder as well. `listStateFiles(runtime)` returns the files a project holds, for a host that writes them into a project folder.
 
+## Project folders
+
+In a project folder each document is the file `actor-states/<name>.yml`. sb3-toolchain unpacks and builds them, and `turbowarp-plus-editor-project-folder` opens, saves and watches them. The project keeps the files in path order, so a project passes through a folder unchanged.
+
 ## License
 
 MPL-2.0

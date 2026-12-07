@@ -67,9 +67,12 @@ vm.extensionManager.loadExtensionIdSync('twplusactorstate');
 
 `files` を渡すと、YAML ファイルの置き場所を変えられます（例：開いている作品フォルダへも書く）。既定は作品の中です。`listStateFiles(runtime)` は、作品フォルダへ書き出すホストのために、作品が持つファイルを返します。
 
+## 作品フォルダ
+
+作品フォルダでは、文書は `actor-states/<名前>.yml` のファイルになります。展開と build は sb3-toolchain が、開く・保存・外部変更の検知は `turbowarp-plus-editor-project-folder` が行います。作品の保存領域ではファイルをパスの順に並べるので、作品フォルダを経ても SB3 の中身は変わりません。
+
 ## まだ決めていないこと
 
-- 作品フォルダとの結線：保存したときに `actor-states/*.yml` を作品フォルダへ書き、開いたときに読み込むこと。
 - ハットの保存は、Blockly の Undo に入りません。
 - 重なり順は、まだ状態に含めていません。
 

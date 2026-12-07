@@ -16,7 +16,9 @@ export const validName = (name: string) =>
 
 export const statePath = (name: string) => `${STATE_DIRECTORY}/${name}.yml`;
 
-type Storage = {files?: Record<string, string>};
+type Storage = {files?: unknown};
+const isFiles = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * Keeps the files in the project itself, in the extension's storage, so that they are saved in
@@ -30,12 +32,15 @@ export function projectStateFiles(runtime: VmRuntime): StateFiles {
     };
     return {
         read: path => {
-            const text = storage().files?.[path];
+            const files = storage().files;
+            const text = isFiles(files) ? files[path] : undefined;
             return typeof text === 'string' ? text : null;
         },
         write: (path, text) => {
             const store = storage();
-            store.files = {...store.files, [path]: text};
+            // In path order, as a project folder build writes them, so that saving through a folder keeps the bytes.
+            const files = {...isFiles(store.files) ? store.files : {}, [path]: text};
+            store.files = Object.fromEntries(Object.keys(files).sort().map(key => [key, files[key]]));
             runtime.emitProjectChanged();
         }
     };
@@ -43,6 +48,7 @@ export function projectStateFiles(runtime: VmRuntime): StateFiles {
 
 /** The files a project keeps, by path, for a host that writes them into a project folder. */
 export function listStateFiles(runtime: VmRuntime): Record<string, string> {
-    const current = runtime.extensionStorage[EXTENSION_ID] as Storage | undefined;
-    return {...current?.files};
+    const files = (runtime.extensionStorage[EXTENSION_ID] as Storage | undefined)?.files;
+    return isFiles(files) ? Object.fromEntries(Object.entries(files).filter((entry): entry is [string, string] =>
+        typeof entry[1] === 'string')) : {};
 }

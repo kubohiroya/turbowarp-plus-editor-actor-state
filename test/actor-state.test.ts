@@ -115,6 +115,10 @@ test('clicking the save block in the palette writes the sprite as it is at that 
     clickInPalette(vm, `${EXTENSION_ID}_save`, {KIND: 'file'}, {SPRITE: 'Cat', NAME: 'start'});
     assert.match(listStateFiles(vm.runtime)['actor-states/start.yml'], /^x: -100$/m, 'the file is overwritten');
 
+    // Files are kept in path order, as a project folder build writes them.
+    api.save(cat, 'file', 'a-first');
+    assert.deepEqual(Object.keys(listStateFiles(vm.runtime)), ['actor-states/a-first.yml', 'actor-states/start.yml']);
+
     // The file is part of the project and survives saving and loading the SB3.
     const json = JSON.parse(vm.toJSON());
     assert.equal(json.extensionStorage[EXTENSION_ID].files['actor-states/start.yml'], listStateFiles(vm.runtime)['actor-states/start.yml']);

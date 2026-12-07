@@ -15,6 +15,7 @@ export type VmBlocks = {
     getBlock(id: string): VmBlock | undefined;
     getScripts(): string[];
     createBlock(block: VmBlock): void;
+    blockToXML(id: string, comments: Record<string, unknown>): string;
     deleteBlock(id: string): void;
     resetCache(): void;
 };

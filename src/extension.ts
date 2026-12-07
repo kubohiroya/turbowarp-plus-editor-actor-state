@@ -4,6 +4,7 @@ import {EXTENSION_ID, HAT_OPCODE, ITEMS, ensureMarker, findHat, hatToState, writ
 import {projectStateFiles, statePath, validName, type StateFiles} from './files.ts';
 import {describe, messages} from './messages.ts';
 import type {Vm, VmRuntime, VmTarget} from './vm-types.ts';
+import {showWrittenHat, type BlocklyLike} from './workspace.ts';
 
 export type Kind = 'file' | 'hat';
 export type Outcome = {ok: boolean; problems: Problem[]; reason: string};
@@ -15,6 +16,16 @@ export type ActorStateOptions = {
     getLocale?: () => string | undefined;
     /** Where YAML files are kept. Defaults to the project's own storage (`projectStateFiles`). */
     files?: (runtime: VmRuntime) => StateFiles;
+    /**
+     * The editor's Scratch Blocks, read when a block is written. A hat written into the workspace being
+     * shown then becomes one step the editor can undo, instead of a reload that clears its undo history.
+     */
+    blockly?: () => BlocklyLike | undefined;
+};
+
+export type AttachOptions = ActorStateOptions & {
+    /** How the editor hands over Scratch Blocks, as `attachToWorkspace` receives it; used for `blockly`. */
+    getBlockly?: () => unknown;
 };
 
 type Util = {target: VmTarget};
@@ -61,6 +72,10 @@ export function createActorStateApi(vm: Vm, options: ActorStateOptions = {}): Ac
         const editing = runtime.getEditingTarget();
         if (editing && editing.blocks === target.blocks) vm.emitWorkspaceUpdate();
     };
+    // Shows written blocks in the workspace as an undoable step, or reloads it when that cannot be done.
+    const show = (target: VmTarget, block: Parameters<typeof showWrittenHat>[3], replaced: boolean) => {
+        if (!showWrittenHat(options.blockly?.(), runtime, target, block, replaced)) refreshWorkspace(target);
+    };
 
     return {
         save(target, kind, name) {
@@ -70,14 +85,14 @@ export function createActorStateApi(vm: Vm, options: ActorStateOptions = {}): Ac
             const state = capture(target, {name});
             if (kind === 'file') {
                 files.write(statePath(name), toYaml(state));
-                const stage = ensureMarker(runtime);
-                if (stage) refreshWorkspace(stage);
+                const marker = ensureMarker(runtime);
+                if (marker) show(marker.target, marker.block, false);
                 return done([]);
             }
             const original = target.isOriginal ? target : target.sprite.clones[0] ?? target;
             const written = writeHat(runtime, name, state, original);
             if (!written.ok) return done(written.problems);
-            refreshWorkspace(written.value);
+            show(written.value.target, written.value.hat, written.value.replaced);
             return done([]);
         },
         apply(kind, name, target) {
@@ -107,7 +122,8 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
     // The options are read through the registration, so registering again only changes them.
     const current: ActorStateOptions = {
         getLocale: () => localeOf(own.options)(),
-        files: runtime => (own.options.files ?? projectStateFiles)(runtime)
+        files: runtime => (own.options.files ?? projectStateFiles)(runtime),
+        blockly: () => own.options.blockly?.() ?? own.blockly
     };
     const api = own.api = createActorStateApi(vm, current);
     registered.set(vm, own);
@@ -213,7 +229,7 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
     return api;
 }
 
-type Registration = {options: ActorStateOptions; api: ActorStateApi};
+type Registration = {options: ActorStateOptions; api: ActorStateApi; blockly?: BlocklyLike};
 const registered = new WeakMap<object, Registration>();
 
 /**
@@ -221,8 +237,15 @@ const registered = new WeakMap<object, Registration>();
  * it is not yet, then loads it, or remakes its blocks when it is loaded already. A host calls this
  * each time it attaches to a workspace, so a language change reaches the blocks.
  */
-export async function attachActorStateExtension(vm: Vm, options: ActorStateOptions = {}): Promise<ActorStateApi> {
-    const api = registerActorStateExtension(vm, options);
+export async function attachActorStateExtension(vm: Vm, options: AttachOptions = {}): Promise<ActorStateApi> {
+    const {getBlockly, ...rest} = options;
+    const api = registerActorStateExtension(vm, rest);
+    const own = registered.get(vm)!;
+    if (getBlockly) {
+        const blockly = await getBlockly() as BlocklyLike | undefined;
+        // A later attachment may have replaced this one while Scratch Blocks was loading.
+        if (own.options === rest) own.blockly = blockly;
+    }
     const manager = vm.extensionManager;
     if (!manager.isExtensionLoaded(EXTENSION_ID)) await manager.loadExtensionURL(EXTENSION_ID);
     else await manager.refreshBlocks?.(EXTENSION_ID);

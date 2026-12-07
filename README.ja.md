@@ -65,7 +65,7 @@ const api = registerActorStateExtension(vm, {locale: 'ja'});
 vm.extensionManager.loadExtensionIdSync('twplusactorstate');
 ```
 
-言語が切り替わるエディターでは、ワークスペースにつなぐたびに `attachActorStateExtension(vm, {getLocale})` を呼びます。VM ごとに一度だけ拡張機能を登録してパレットへ読み込み、読み込み済みならブロックを作り直します。登録を繰り返しても、選択肢が置き換わるだけです。
+言語が切り替わるエディターでは、ワークスペースにつなぐたびに `attachActorStateExtension(vm, {getLocale, getBlockly})` を呼びます。`getBlockly` で Scratch Blocks を渡すと、表示中のワークスペースに書いたハットは、作り直しで Undo の履歴を消さず、1 回の Undo で戻せる変更になります。VM ごとに一度だけ拡張機能を登録してパレットへ読み込み、読み込み済みならブロックを作り直します。登録を繰り返しても、選択肢が置き換わるだけです。
 
 `files` を渡すと、YAML ファイルの置き場所を変えられます（例：開いている作品フォルダへも書く）。既定は作品の中です。`listStateFiles(runtime)` は、作品フォルダへ書き出すホストのために、作品が持つファイルを返します。
 
@@ -75,7 +75,6 @@ vm.extensionManager.loadExtensionIdSync('twplusactorstate');
 
 ## まだ決めていないこと
 
-- ハットの保存は、Blockly の Undo に入りません。
 - 重なり順は、まだ状態に含めていません。
 
 ## ライセンス

@@ -372,3 +372,47 @@ test('a hat keeps the type of a variable value: numbers, booleans and strings th
     const texts = Object.values(cat.blocks._blocks).filter((b: any) => b.opcode === 'text').map((b: any) => b.fields.TEXT.value);
     for (const text of ['3', '"3"', 'true', '"true"', 'hello', '"\\"q\\""', '', '1.50', '-1.5']) assert.ok(texts.includes(text), text);
 });
+
+test('a hat written into the workspace being shown is one undoable step, not a reload', async () => {
+    const {vm, t} = await load();
+    const cat = t('Cat');
+    vm.setEditingTarget(cat.id);
+    const calls: string[] = [];
+    const shown = new Map<string, any>();
+    const blockOf = (id: string) => ({
+        getNextBlock: () => null,
+        dispose: () => calls.push(`dispose ${id}`),
+        nextConnection: {connect: () => calls.push(`connect ${id}`)},
+        previousConnection: {}
+    });
+    const blockly = {
+        getMainWorkspace: () => ({getBlockById: (id: string) => shown.get(id) ?? null}),
+        Xml: {
+            textToDom: (text: string) => ({firstChild: text, text}) as unknown as Element,
+            domToWorkspace: (dom: any) => {
+                const id = /<block[^>]* id="([^"]+)"/.exec(dom.text)![1].replace(/&quot;/g, '"');
+                shown.set(id, blockOf(id));
+                calls.push(`workspace ${dom.text.includes('twplusactorstate_x') ? 'hat+items' : 'hat'}`);
+                return [id];
+            },
+            domToBlock: () => (calls.push('block'), blockOf('items'))
+        },
+        Events: {setGroup: (state: boolean) => calls.push(`group ${state}`)}
+    };
+    let reloads = 0;
+    vm.on('workspaceUpdate', () => reloads++);
+    const api = await attachActorStateExtension(vm, {getBlockly: async () => blockly});
+
+    assert.equal(api.save(cat, 'hat', 'start').ok, true);
+    assert.deepEqual(calls, ['group true', 'workspace hat+items', 'group false']);
+    calls.length = 0;
+    assert.equal(api.save(cat, 'hat', 'start').ok, true, 'saving again replaces the items under the shown hat');
+    assert.deepEqual(calls, ['group true', 'block', 'connect ' + [...shown.keys()][0], 'group false']);
+    assert.equal(reloads, 0, 'the workspace was not reloaded, so its undo history is kept');
+
+    // A hat in a sprite that is not being shown changes only the VM.
+    calls.length = 0;
+    assert.equal(api.save(t('Dog'), 'hat', 'dog').ok, true);
+    assert.deepEqual(calls, []);
+    assert.equal(reloads, 0);
+});

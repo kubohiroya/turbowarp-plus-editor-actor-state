@@ -189,7 +189,8 @@ export function stateToBlocks(state: ActorState, parent: string): VmBlock[] {
 
 /**
  * Writes a state into the hat of its name: the items under an existing hat are replaced, and a
- * sprite without one gets a new hat below its scripts. Returns the target that holds the hat.
+ * sprite without one gets a new hat below its scripts. Returns the target that holds the hat, the hat,
+ * and whether it was there already.
  */
 /**
  * The block that keeps the YAML files in the project. The VM saves an extension's storage only when a
@@ -198,24 +199,27 @@ export function stateToBlocks(state: ActorState, parent: string): VmBlock[] {
  */
 export const MARKER_OPCODE = `${EXTENSION_ID}_files`;
 
-/** Places the marker in the stage unless it is there already; returns the stage when it placed one. */
-export function ensureMarker(runtime: VmRuntime): VmTarget | null {
+/** Places the marker in the stage unless it is there already; returns the stage and the marker when it placed one. */
+export function ensureMarker(runtime: VmRuntime): {target: VmTarget; block: VmBlock} | null {
     const stage = runtime.targets.find(target => target.isStage);
     if (!stage || Object.values(stage.blocks._blocks).some(block => block.opcode === MARKER_OPCODE)) return null;
     const tops = stage.blocks.getScripts().map(id => stage.blocks.getBlock(id)!);
     const y = tops.reduce((lowest, top) => Math.max(lowest, (top.y ?? 0) + 400), 0);
-    stage.blocks.createBlock({id: blockId(), opcode: MARKER_OPCODE, parent: null, next: null, topLevel: true,
-        shadow: false, x: 0, y, inputs: {}, fields: {}});
+    const block: VmBlock = {id: blockId(), opcode: MARKER_OPCODE, parent: null, next: null, topLevel: true,
+        shadow: false, x: 0, y, inputs: {}, fields: {}};
+    stage.blocks.createBlock(block);
     stage.blocks.resetCache();
     runtime.emitProjectChanged();
-    return stage;
+    return {target: stage, block};
 }
 
-export function writeHat(runtime: VmRuntime, name: string, state: ActorState, home: VmTarget): Result<VmTarget> {
+export function writeHat(runtime: VmRuntime, name: string, state: ActorState, home: VmTarget):
+    Result<{target: VmTarget; hat: VmBlock; replaced: boolean}> {
     const found = findHat(runtime, name);
     if (!found.ok) return found;
     let target = found.value?.target;
     let hat = found.value?.hat;
+    const replaced = Boolean(target && hat);
     if (target && hat) {
         if (hat.next) target.blocks.deleteBlock(hat.next);
         hat.next = null;
@@ -236,5 +240,5 @@ export function writeHat(runtime: VmRuntime, name: string, state: ActorState, ho
     hat.next = blocks[0]?.id ?? null;
     target.blocks.resetCache();
     runtime.emitProjectChanged();
-    return {ok: true, value: target};
+    return {ok: true, value: {target, hat, replaced}};
 }

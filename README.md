@@ -19,7 +19,9 @@ Both are checked against one JSON Schema, `schema/actor-state.schema.json`.
 | `last state operation worked?`, `why the last state operation failed` | The outcome of the last save or apply. |
 | `actor state [name]` and the item blocks | A document written as blocks. |
 
-A sprite is **compatible** with a document when it has the costume, and its own variables and lists, that the document names. Global variables are not part of an actor's state.
+The layer is kept relative to the other sprites rather than as a number, since a number means a different place in a project with a different number of sprites: `front`, `back`, `{above: <sprite>}` or `{below: <sprite>}`. Saving writes `front` or `back` when nothing is in front of or behind the sprite, and otherwise `above` the sprite directly behind it.
+
+A sprite is **compatible** with a document when it has the costume, and its own variables and lists, that the document names, and the sprite its `above` or `below` names exists. Global variables are not part of an actor's state.
 
 ## Use
 

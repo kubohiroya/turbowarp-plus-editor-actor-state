@@ -3,6 +3,8 @@ import {parse as parseYaml, stringify} from 'yaml';
 import {actorStateSchema} from './schema.ts';
 
 export type ActorValue = number | string | boolean;
+/** Where a sprite is among the others, relative to them rather than by a layer number. */
+export type ActorLayer = 'front' | 'back' | {above: string} | {below: string};
 
 /** One actor's state. Every value but `kind` and `version` may be left out; a left-out value is not changed. */
 export type ActorState = {
@@ -20,6 +22,7 @@ export type ActorState = {
     rotationStyle?: 'all around' | 'left-right' | "don't rotate";
     costume?: string;
     volume?: number;
+    layer?: ActorLayer;
     variables?: Record<string, ActorValue>;
     lists?: Record<string, ActorValue[]>;
 };
@@ -30,7 +33,7 @@ export type ActorState = {
  */
 export type Problem = {code: ProblemCode; path: string; name?: string; detail?: string};
 export type ProblemCode = 'yaml' | 'schema' | 'not-found' | 'invalid-name' | 'no-sprite' | 'stage' |
-    'costume' | 'variable' | 'list' | 'duplicate-hat' | 'hat-item' | 'hat-value';
+    'costume' | 'variable' | 'list' | 'layer' | 'duplicate-hat' | 'hat-item' | 'hat-value';
 
 export type Result<T> = {ok: true; value: T} | {ok: false; problems: Problem[]};
 

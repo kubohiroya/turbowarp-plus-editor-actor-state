@@ -37,6 +37,12 @@ export type VmTarget = {
     setDraggable(draggable: boolean): void;
     setRotationStyle(style: string): void;
     setCostume(index: number): void;
+    /** The renderer's order of the sprite's drawable, or null without a renderer. */
+    getLayerOrder(): number | null;
+    goToFront(): void;
+    goToBack(): void;
+    goForwardLayers(layers: number): void;
+    goBackwardLayers(layers: number): void;
 };
 
 export type VmRuntime = {

@@ -26,6 +26,18 @@ export const actorStateSchema = {
         rotationStyle: {type: 'string', enum: ['all around', 'left-right', "don't rotate"]},
         costume: {type: 'string', minLength: 1, description: 'A costume name.'},
         volume: {type: 'number', minimum: 0, maximum: 100},
+        layer: {
+            description: 'Where the sprite is among the other sprites: in front of all, behind all, or just above or ' +
+                'just below another sprite, by name. A layer number is not used, since it means a different place ' +
+                'in a project with a different number of sprites.',
+            oneOf: [
+                {type: 'string', enum: ['front', 'back']},
+                {type: 'object', required: ['above'], additionalProperties: false,
+                    properties: {above: {type: 'string', minLength: 1}}},
+                {type: 'object', required: ['below'], additionalProperties: false,
+                    properties: {below: {type: 'string', minLength: 1}}}
+            ]
+        },
         variables: {
             type: 'object', description: "The sprite's own variables, by name.",
             additionalProperties: value

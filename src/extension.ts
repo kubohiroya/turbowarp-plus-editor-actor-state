@@ -168,6 +168,8 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
                     {opcode: 'state', blockType: 'hat', text: t.state, isEdgeActivated: false,
                         arguments: {NAME: string('start')}},
                     ...items,
+                    {opcode: 'layer', blockType: 'command', text: t.layer,
+                        arguments: {WHERE: {type: 'string', menu: 'layer', defaultValue: 'front'}, SPRITE: string('')}},
                     {opcode: 'variable', blockType: 'command', text: t.variable,
                         arguments: {VARIABLE: string('my variable'), VALUE: string('0')}},
                     {opcode: 'list', blockType: 'command', text: t.list,
@@ -178,6 +180,8 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
                     kind: {acceptReporters: false, items: [{text: t.file, value: 'file'}, {text: t.hat, value: 'hat'}]},
                     visible: {acceptReporters: false, items: [{text: t.shown, value: 'true'}, {text: t.hidden, value: 'false'}]},
                     draggable: {acceptReporters: false, items: [{text: t.yes, value: 'true'}, {text: t.no, value: 'false'}]},
+                    layer: {acceptReporters: false, items: [{text: t.front, value: 'front'}, {text: t.back, value: 'back'},
+                        {text: t.above, value: 'above'}, {text: t.below, value: 'below'}]},
                     rotationStyle: {acceptReporters: false, items: [{text: t.allAround, value: 'all around'},
                         {text: t.leftRight, value: 'left-right'}, {text: t.dontRotate, value: "don't rotate"}]}
                 }
@@ -222,7 +226,7 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
             return false;
         }
     }
-    for (const item of [...ITEMS.map(i => i.op), 'variable', 'list']) {
+    for (const item of [...ITEMS.map(i => i.op), 'layer', 'variable', 'list']) {
         (ActorStateExtension.prototype as unknown as Record<string, () => void>)[item] = () => {};
     }
     vm.extensionManager.addBuiltinExtension(EXTENSION_ID, ActorStateExtension);

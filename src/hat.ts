@@ -17,6 +17,7 @@ export const ITEMS: Item[] = [
     {op: 'costume', key: 'costume', arg: 'COSTUME', kind: 'text'},
     {op: 'volume', key: 'volume', arg: 'VOLUME', kind: 'number'}
 ];
+const LAYER = `${EXTENSION_ID}_layer`;
 const VARIABLE = `${EXTENSION_ID}_variable`;
 const LIST = `${EXTENSION_ID}_list`;
 
@@ -115,6 +116,15 @@ export function hatToState(blocks: VmBlocks, hat: VmBlock): Result<Record<string
             } else state[item.key] = raw;
             continue;
         }
+        if (block.opcode === LAYER) {
+            if (!once('/layer', block)) continue;
+            const where = block.fields.WHERE?.value;
+            const sprite = textOf(blocks, block, 'SPRITE');
+            if (where === 'front' || where === 'back') state.layer = where;
+            else if ((where === 'above' || where === 'below') && sprite) state.layer = {[where]: sprite};
+            else problems.push({code: 'hat-value', path: '/layer', detail: block.id});
+            continue;
+        }
         if (block.opcode === VARIABLE || block.opcode === LIST) {
             const list = block.opcode === LIST;
             const key = list ? 'lists' : 'variables';
@@ -169,6 +179,13 @@ export function stateToBlocks(state: ActorState, parent: string): VmBlock[] {
         } else {
             items.push([owner, [shadowInput(owner, item.arg, item.kind === 'number' ? 'math_number' : 'text', String(value))]]);
         }
+    }
+    if (state.layer !== undefined) {
+        const owner = block(LAYER);
+        const where = typeof state.layer === 'string' ? state.layer : 'above' in state.layer ? 'above' : 'below';
+        const sprite = typeof state.layer === 'string' ? '' : 'above' in state.layer ? state.layer.above : state.layer.below;
+        owner.fields.WHERE = {name: 'WHERE', value: where};
+        items.push([owner, [shadowInput(owner, 'SPRITE', 'text', sprite)]]);
     }
     for (const [key, opcode, nameArg, valueArg] of [['variables', VARIABLE, 'VARIABLE', 'VALUE'], ['lists', LIST, 'LIST', 'ITEMS']] as const) {
         for (const [name, value] of Object.entries(state[key] ?? {})) {

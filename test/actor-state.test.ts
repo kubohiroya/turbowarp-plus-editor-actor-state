@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import {
-    EXTENSION_ID, HAT_OPCODE, MARKER_OPCODE, attachActorStateExtension, capture, describe, findHats, hatToState, listStateFiles, parse,
-    registerActorStateExtension, toYaml, type ActorStateApi, type Vm, type VmTarget
+    EXTENSION_ID, HAT_OPCODE, MARKER_OPCODE, apply, attachActorStateExtension, capture, describe, findHats, hatToState,
+    listStateFiles, parse, registerActorStateExtension, toYaml, type ActorStateApi, type Vm, type VmTarget
 } from '../dist/index.js';
 
 const require = createRequire(import.meta.url);
@@ -415,4 +415,92 @@ test('a hat written into the workspace being shown is one undoable step, not a r
     assert.equal(api.save(t('Dog'), 'hat', 'dog').ok, true);
     assert.deepEqual(calls, []);
     assert.equal(reloads, 0);
+});
+
+/** Just enough of a renderer to keep a draw order, as scratch-render orders drawables within their layer group. */
+function orderingRenderer() {
+    const list: number[] = [];
+    const groups = new Map<number, string>();
+    let next = 0;
+    const range = (group: string) => {
+        const start = list.findIndex(id => groups.get(id) === group);
+        return start < 0 ? [list.length, list.length] : [start, start + list.filter(id => groups.get(id) === group).length];
+    };
+    const known: Record<string, (...args: any[]) => unknown> = {
+        createDrawable(group: string) {
+            const id = next++;
+            groups.set(id, group);
+            const [, end] = range(group);
+            list.splice(group === 'sprite' ? list.length : end, 0, id);
+            return id;
+        },
+        getDrawableOrder: (id: number) => list.indexOf(id),
+        setDrawableOrder(id: number, order: number, group: string, relative?: boolean, minimum?: number) {
+            const [start, end] = range(group);
+            const old = list.indexOf(id);
+            if (order === 0) return old;
+            list.splice(old, 1);
+            let index = relative ? old + order : order;
+            const possible = (minimum || 0) + start;
+            index = Math.min(Math.max(index, possible >= start && possible < end ? possible : start), end);
+            list.splice(index, 0, id);
+            return index;
+        },
+        getFencedPositionOfDrawable: (id: number, position: number[]) => position,
+        getCurrentSkinSize: () => [100, 100],
+        getNativeSize: () => [480, 360]
+    };
+    return {renderer: new Proxy(known, {get: (target, key: string) => target[key] ?? (() => undefined)}), list};
+}
+
+test('the layer is kept relative to the other sprites, and applies above or below a sprite by name', async () => {
+    const vm = new VirtualMachine();
+    const {renderer} = orderingRenderer();
+    vm.attachRenderer(renderer);
+    const api = registerActorStateExtension(vm);
+    await vm.loadProject({
+        targets: [
+            {isStage: true, name: 'Stage', variables: {}, lists: {}, broadcasts: {}, blocks: {}, comments: {},
+                currentCostume: 0, costumes: [costume('backdrop1')], sounds: [], volume: 100, layerOrder: 0},
+            sprite('A', ['a'], {}, {}, {}, 1),
+            sprite('B', ['a'], {}, {}, {}, 2),
+            sprite('C', ['a'], {}, {}, {}, 3),
+            sprite('D', ['a'], {}, {}, {}, 4)
+        ],
+        monitors: [], extensions: [], meta: {semver: '3.0.0'}
+    });
+    const t = (name: string) => vm.runtime.getSpriteTargetByName(name);
+    const order = () => ['A', 'B', 'C', 'D'].sort((a, b) => t(a).getLayerOrder() - t(b).getLayerOrder()).join('');
+    assert.equal(order(), 'ABCD');
+    assert.equal(capture(t('A')).layer, 'back');
+    assert.equal(capture(t('D')).layer, 'front');
+    assert.deepEqual(capture(t('C')).layer, {above: 'B'});
+
+    const place = (name: string, layer: unknown) => apply({kind: 'actor-state', version: 1, layer} as any, t(name));
+    for (const [name, layer, expected] of [
+        ['A', {above: 'C'}, 'BCAD'], // from behind: forward
+        ['D', {above: 'B'}, 'BDCA'], // from in front: backward
+        ['B', {below: 'A'}, 'DCBA'], // from behind: forward
+        ['A', {below: 'D'}, 'ADCB'], // from in front: backward
+        ['C', 'front', 'ADBC'],
+        ['C', 'back', 'CADB']
+    ] as const) {
+        assert.equal(place(name, layer).ok, true);
+        assert.equal(order(), expected, `${name} ${JSON.stringify(layer)}`);
+    }
+
+    // Through a file and a hat, the place is the same.
+    assert.equal(api.save(t('A'), 'file', 'a').ok, true);
+    assert.match(listStateFiles(vm.runtime)['actor-states/a.yml'], /^layer:\n {2}above: C$/m);
+    assert.equal(api.save(t('A'), 'hat', 'a').ok, true);
+    const read = api.read('hat', 'a');
+    assert.deepEqual(read.ok && read.value.layer, {above: 'C'});
+
+    // A sprite that is not there, or the sprite itself, is not a place to go: nothing changes.
+    const before = order();
+    const missing = place('B', {above: 'Nobody'});
+    assert.deepEqual(!missing.ok && missing.problems.map(p => [p.code, p.name]), [['layer', 'Nobody']]);
+    assert.equal(place('B', {below: 'B'}).ok, false);
+    assert.equal(order(), before);
+    assert.equal(parse('kind: actor-state\nversion: 1\nlayer: 3\n').ok, false, 'a layer number is not a place');
 });

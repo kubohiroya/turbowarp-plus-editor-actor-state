@@ -1,4 +1,4 @@
-import type {ActorState, ActorValue, Problem, Result} from './document.ts';
+import type {ActorLayer, ActorState, ActorValue, Problem, Result} from './document.ts';
 import type {VmTarget, VmVariable} from './vm-types.ts';
 
 const own = (target: VmTarget, type: string): VmVariable[] =>
@@ -6,6 +6,34 @@ const own = (target: VmTarget, type: string): VmVariable[] =>
 
 const asValue = (value: unknown): ActorValue =>
     typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? value : String(value);
+
+/** The other sprites (originals, not clones), each with its layer, when there is a renderer. */
+const others = (target: VmTarget) => target.runtime.targets
+    .filter(other => other.isOriginal && !other.isStage && other.sprite !== target.sprite)
+    .map(other => ({other, order: other.getLayerOrder()}))
+    .filter((entry): entry is {other: VmTarget; order: number} => entry.order !== null);
+
+/**
+ * Where a sprite is among the others: `front` when none is in front of it, `back` when none is
+ * behind it, or else just above the sprite directly behind it. Undefined without a renderer.
+ */
+export function layerOf(target: VmTarget): ActorLayer | undefined {
+    const order = target.getLayerOrder();
+    if (order === null) return undefined;
+    const rest = others(target);
+    if (!rest.some(entry => entry.order > order)) return 'front';
+    const behind = rest.filter(entry => entry.order < order);
+    if (!behind.length) return 'back';
+    return {above: behind.reduce((a, b) => (b.order > a.order ? b : a)).other.getName()};
+}
+
+/** The sprite a relative layer names, when it is another original sprite. */
+const layerSprite = (layer: ActorLayer, target: VmTarget): {name: string; sprite: VmTarget | null} | null => {
+    if (typeof layer === 'string') return null;
+    const name = 'above' in layer ? layer.above : layer.below;
+    const sprite = target.runtime.getSpriteTargetByName(name) ?? null;
+    return {name, sprite: sprite && sprite.sprite !== target.sprite ? sprite : null};
+};
 
 /**
  * Takes the state of a sprite: its position, look, volume and its own variables and lists.
@@ -22,6 +50,8 @@ export function capture(target: VmTarget, {name}: {name?: string} = {}): ActorSt
         costume: target.getCostumes()[target.currentCostume]?.name,
         volume: target.volume
     });
+    const layer = layerOf(target);
+    if (layer !== undefined) state.layer = layer;
     const variables = own(target, '');
     if (variables.length) state.variables = Object.fromEntries(variables.map(v => [v.name, asValue(v.value)]));
     const lists = own(target, 'list');
@@ -41,6 +71,8 @@ export function check(state: ActorState, target: VmTarget): Problem[] {
     if (state.costume !== undefined && !target.getCostumes().some(costume => costume.name === state.costume)) {
         problems.push({code: 'costume', path: '/costume', name: state.costume});
     }
+    const named = state.layer === undefined ? null : layerSprite(state.layer, target);
+    if (named && !named.sprite) problems.push({code: 'layer', path: '/layer', name: named.name});
     for (const [key, type, code] of [['variables', '', 'variable'], ['lists', 'list', 'list']] as const) {
         const names = new Set(own(target, type).map(variable => variable.name));
         for (const name of Object.keys(state[key] ?? {})) {
@@ -64,6 +96,20 @@ export function apply(state: ActorState, target: VmTarget): Result<VmTarget> {
     if (state.rotationStyle !== undefined) target.setRotationStyle(state.rotationStyle);
     if (state.costume !== undefined) {
         target.setCostume(target.getCostumes().findIndex(costume => costume.name === state.costume));
+    }
+    if (state.layer === 'front') target.goToFront();
+    else if (state.layer === 'back') target.goToBack();
+    else if (state.layer !== undefined) {
+        const other = layerSprite(state.layer, target)!.sprite!;
+        const from = target.getLayerOrder();
+        const to = other.getLayerOrder();
+        // Moved by the distance between the two, as "go forward/backward layers" does: the VM's own
+        // "go behind" is for a new clone, which is always in front, and lands above a sprite behind it.
+        if (from !== null && to !== null) {
+            const steps = 'above' in state.layer ? (from < to ? to - from : to - from + 1) : (from < to ? to - from - 1 : to - from);
+            if (steps > 0) target.goForwardLayers(steps);
+            else if (steps < 0) target.goBackwardLayers(-steps);
+        }
     }
     if (state.volume !== undefined) {
         target.volume = state.volume;

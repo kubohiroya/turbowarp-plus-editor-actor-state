@@ -5,6 +5,7 @@ export type Locale = 'en' | 'ja';
 const en = {
     category: 'Actor state',
     state: 'actor state [NAME]',
+    files: 'keep the actor state files in this project',
     x: 'x [X]',
     y: 'y [Y]',
     direction: 'direction [DIRECTION]',
@@ -51,6 +52,7 @@ const en = {
 const ja: typeof en = {
     category: 'アクターの状態',
     state: 'アクターの状態 [NAME]',
+    files: 'アクターの状態のファイルを作品に残す',
     x: 'x座標 [X]',
     y: 'y座標 [Y]',
     direction: '向き [DIRECTION]',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import {
-    EXTENSION_ID, HAT_OPCODE, attachActorStateExtension, capture, describe, findHats, hatToState, listStateFiles, parse,
+    EXTENSION_ID, HAT_OPCODE, MARKER_OPCODE, attachActorStateExtension, capture, describe, findHats, hatToState, listStateFiles, parse,
     registerActorStateExtension, toYaml, type ActorStateApi, type Vm, type VmTarget
 } from '../dist/index.js';
 
@@ -318,4 +318,40 @@ test('attaching twice registers once, loads the blocks and follows a language ch
     api.apply('file', 'missing', vm.runtime.getTargetForStage());
     assert.match(api.last().reason, /missing/);
     assert.notEqual(api.last().reason, describe(api.last().problems, 'en'));
+});
+
+test('saving to a file in a project with none of the blocks places a marker, so the file is saved with the project', async () => {
+    const vm = new VirtualMachine();
+    registerActorStateExtension(vm);
+    vm.extensionManager.loadExtensionIdSync(EXTENSION_ID);
+    await vm.loadProject({
+        targets: [
+            {isStage: true, name: 'Stage', variables: {}, lists: {}, broadcasts: {}, blocks: {}, comments: {},
+                currentCostume: 0, costumes: [costume('backdrop1')], sounds: [], volume: 100, layerOrder: 0},
+            sprite('Cat', ['a'], {}, {}, {}, 1)
+        ],
+        monitors: [], extensions: [], meta: {semver: '3.0.0'}
+    });
+    const cat = vm.runtime.getSpriteTargetByName('Cat');
+    vm.setEditingTarget(cat.id);
+    cat.setXY(7, 8);
+    const markers = () => Object.values(vm.runtime.getTargetForStage().blocks._blocks)
+        .filter((block: any) => block.opcode === MARKER_OPCODE);
+    clickInPalette(vm, `${EXTENSION_ID}_save`, {KIND: 'file'}, {SPRITE: '_myself_', NAME: 'start'});
+    assert.equal(markers().length, 1, 'the stage holds the marker');
+    clickInPalette(vm, `${EXTENSION_ID}_save`, {KIND: 'file'}, {SPRITE: '_myself_', NAME: 'start'});
+    assert.equal(markers().length, 1, 'saving again does not add another');
+
+    const again = new VirtualMachine();
+    registerActorStateExtension(again);
+    await again.loadProject(vm.toJSON());
+    assert.match(listStateFiles(again.runtime)['actor-states/start.yml'], /^x: 7$/m);
+
+    // The marker is not offered in the palette, and the VM does not start it on its own: it is not edge-activated.
+    const palette = vm.runtime.getBlocksXML(cat).find((category: any) => category.id === EXTENSION_ID);
+    assert.doesNotMatch(palette.xml, new RegExp(`type="${MARKER_OPCODE}"`));
+    assert.equal(vm.runtime._hats[MARKER_OPCODE].edgeActivated, false);
+    vm.greenFlag();
+    step(vm);
+    assert.equal(vm.runtime.threads.length, 0);
 });

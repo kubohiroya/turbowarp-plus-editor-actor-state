@@ -1,6 +1,6 @@
 import {capture, apply} from './actor.ts';
 import {parse, toYaml, validate, type ActorState, type Problem, type Result} from './document.ts';
-import {EXTENSION_ID, HAT_OPCODE, ITEMS, findHat, hatToState, writeHat} from './hat.ts';
+import {EXTENSION_ID, HAT_OPCODE, ITEMS, ensureMarker, findHat, hatToState, writeHat} from './hat.ts';
 import {projectStateFiles, statePath, validName, type StateFiles} from './files.ts';
 import {describe, messages} from './messages.ts';
 import type {Vm, VmRuntime, VmTarget} from './vm-types.ts';
@@ -70,6 +70,8 @@ export function createActorStateApi(vm: Vm, options: ActorStateOptions = {}): Ac
             const state = capture(target, {name});
             if (kind === 'file') {
                 files.write(statePath(name), toYaml(state));
+                const stage = ensureMarker(runtime);
+                if (stage) refreshWorkspace(stage);
                 return done([]);
             }
             const original = target.isOriginal ? target : target.sprite.clones[0] ?? target;
@@ -146,6 +148,7 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
                     {opcode: 'lastOk', blockType: 'Boolean', text: t.lastOk},
                     {opcode: 'lastError', blockType: 'reporter', text: t.lastError},
                     '---',
+                    {opcode: 'files', blockType: 'hat', text: t.files, isEdgeActivated: false, hideFromPalette: true},
                     {opcode: 'state', blockType: 'hat', text: t.state, isEdgeActivated: false,
                         arguments: {NAME: string('start')}},
                     ...items,
@@ -196,6 +199,10 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
 
         // The hat and its items hold a document; they do nothing when they run.
         state() {
+            return false;
+        }
+
+        files() {
             return false;
         }
     }

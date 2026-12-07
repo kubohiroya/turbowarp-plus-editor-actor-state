@@ -4,7 +4,7 @@
 
 Writes the state of a sprite (an actor) to a document, and applies a document to the same sprite or to a compatible one, in TurboWarp Plus Editor. A document has two equivalent forms:
 
-- **A YAML file**, `actor-states/<name>.yml`. It is kept in the extension's storage inside the project (SB3), so the player can read it too.
+- **A YAML file**, `actor-states/<name>.yml`. It is kept in the extension's storage inside the project (SB3), so the player can read it too. The VM saves that storage only when a block of the extension is in the project, so saving to a file also places the hat `keep the actor state files in this project` in the stage, once. The hat never runs and is not in the palette; deleting it loses the files when the project is saved, unless another block of the extension is in the project.
 - **A named hat**, `actor state [name]`, with item blocks such as `x [ ]`, `costume [ ]` and `variable [ ] = [ ]` under it. The hat never runs.
 
 Both are checked against one JSON Schema, `schema/actor-state.schema.json`.

@@ -1,7 +1,7 @@
 export {parse, toYaml, validate} from './document.ts';
 export type {ActorState, ActorValue, Problem, ProblemCode, Result} from './document.ts';
 export {capture, check, apply} from './actor.ts';
-export {EXTENSION_ID, HAT_OPCODE, findHat, findHats, hatToState, stateToBlocks, writeHat} from './hat.ts';
+export {EXTENSION_ID, HAT_OPCODE, MARKER_OPCODE, ensureMarker, findHat, findHats, hatToState, stateToBlocks, writeHat} from './hat.ts';
 export {STATE_DIRECTORY, listStateFiles, projectStateFiles, statePath, validName} from './files.ts';
 export type {StateFiles} from './files.ts';
 export {attachActorStateExtension, createActorStateApi, registerActorStateExtension} from './extension.ts';

@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-plus-editor-actor-state",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Serializes a sprite's state to a YAML document or an equivalent hat block, and applies it to the same or a compatible sprite, for TurboWarp Plus Editor",
   "type": "module",
   "license": "MPL-2.0",

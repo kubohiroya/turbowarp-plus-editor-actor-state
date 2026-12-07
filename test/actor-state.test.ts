@@ -355,3 +355,20 @@ test('saving to a file in a project with none of the blocks places a marker, so 
     step(vm);
     assert.equal(vm.runtime.threads.length, 0);
 });
+
+test('a hat keeps the type of a variable value: numbers, booleans and strings that look like them', async () => {
+    const {api, t} = await load();
+    const cat = t('Cat');
+    const values = {n: 3, s: '3', b: true, sb: 'true', text: 'hello', q: '"q"', e: '', dec: '1.50', neg: -1.5};
+    for (const name of Object.keys(values)) cat.createVariable(`v-${name}`, name, '');
+    for (const [name, value] of Object.entries(values)) cat.lookupVariableByNameAndType(name, '').value = value;
+    assert.equal(api.save(cat, 'hat', 'typed').ok, true);
+    const read = api.read('hat', 'typed');
+    assert.equal(read.ok, true);
+    const variables = read.ok ? read.value.variables : {};
+    for (const [name, value] of Object.entries(values)) assert.deepEqual(variables?.[name], value, name);
+
+    // The hat shows plain text where it reads back the same, and quotes only where it would not.
+    const texts = Object.values(cat.blocks._blocks).filter((b: any) => b.opcode === 'text').map((b: any) => b.fields.TEXT.value);
+    for (const text of ['3', '"3"', 'true', '"true"', 'hello', '"\\"q\\""', '', '1.50', '-1.5']) assert.ok(texts.includes(text), text);
+});

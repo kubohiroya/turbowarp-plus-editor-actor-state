@@ -36,9 +36,32 @@ const textOf = (blocks: VmBlocks, block: VmBlock, input: string): string | null 
 /** The name a hat holds, or null when its name slot holds a reporter. */
 export const hatName = (blocks: VmBlocks, hat: VmBlock) => textOf(blocks, hat, 'NAME');
 
-/** A text that reads as a number in its shortest form (`3`, `-1.5`) is a number; anything else is a string. */
-export const valueOf = (text: string): ActorValue =>
-    text.trim() !== '' && String(Number(text)) === text ? Number(text) : text;
+const quoted = (text: string): string | null => {
+    if (text.length < 2 || !text.startsWith('"') || !text.endsWith('"')) return null;
+    try {
+        const value: unknown = JSON.parse(text);
+        return typeof value === 'string' ? value : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * How a variable's value reads from the text a hat holds. A number in its shortest form (`3`, `-1.5`)
+ * is a number, `true` and `false` are booleans, and a text in double quotes (`"3"`) is the string
+ * inside them; anything else is the text itself.
+ */
+export const valueOf = (text: string): ActorValue => {
+    if (text.trim() !== '' && String(Number(text)) === text) return Number(text);
+    if (text === 'true' || text === 'false') return text === 'true';
+    return quoted(text) ?? text;
+};
+
+/** The text a hat holds for a value, so that `valueOf` reads it back as the same value. */
+export const textOfValue = (value: ActorValue): string => {
+    if (typeof value !== 'string') return String(value);
+    return valueOf(value) === value ? value : JSON.stringify(value);
+};
 
 /** Every state hat in the project's sprites and stage, with its name. Clones share their sprite's blocks. */
 export function findHats(runtime: VmRuntime): {target: VmTarget; hat: VmBlock; name: string | null}[] {
@@ -151,7 +174,7 @@ export function stateToBlocks(state: ActorState, parent: string): VmBlock[] {
         for (const [name, value] of Object.entries(state[key] ?? {})) {
             const owner = block(opcode);
             items.push([owner, [shadowInput(owner, nameArg, 'text', name),
-                shadowInput(owner, valueArg, 'text', Array.isArray(value) ? JSON.stringify(value) : String(value))]]);
+                shadowInput(owner, valueArg, 'text', Array.isArray(value) ? JSON.stringify(value) : textOfValue(value))]]);
         }
     }
     let previous = parent;

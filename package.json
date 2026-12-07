@@ -1,0 +1,33 @@
+{
+  "name": "@kubohiroya/turbowarp-plus-editor-actor-state",
+  "version": "0.1.0",
+  "description": "Serializes a sprite's state to a YAML document or an equivalent hat block, and applies it to the same or a compatible sprite, for TurboWarp Plus Editor",
+  "type": "module",
+  "license": "MPL-2.0",
+  "author": "Hiroya Kubo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubohiroya/turbowarp-plus-editor-actor-state.git"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema.json": "./schema/actor-state.schema.json"
+  },
+  "files": ["dist", "src", "schema", "tsconfig.json", "README.md", "README.ja.md", "LICENSE"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/write-schema.mjs",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "scratch-vm": "git+https://github.com/kubohiroya/scratch-vm.git#bf7040f667a15bd93b0149085311bd1655a9af1a",
+    "typescript": "6.0.3"
+  }
+}

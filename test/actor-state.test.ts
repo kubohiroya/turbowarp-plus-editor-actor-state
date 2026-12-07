@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import {
-    EXTENSION_ID, HAT_OPCODE, capture, findHats, hatToState, listStateFiles, parse, registerActorStateExtension,
-    toYaml, type ActorStateApi, type Vm, type VmTarget
+    EXTENSION_ID, HAT_OPCODE, attachActorStateExtension, capture, describe, findHats, hatToState, listStateFiles, parse,
+    registerActorStateExtension, toYaml, type ActorStateApi, type Vm, type VmTarget
 } from '../dist/index.js';
 
 const require = createRequire(import.meta.url);
@@ -301,4 +301,21 @@ test('the palette lists the blocks, and the workspace can show a written hat', a
     assert.match(xml, new RegExp(`type="${HAT_OPCODE}"`));
     assert.match(xml, /<field name="TEXT">start<\/field>/);
     assert.match(xml, /<field name="VISIBLE">true<\/field>/);
+});
+
+test('attaching twice registers once, loads the blocks and follows a language change', async () => {
+    const vm = new VirtualMachine();
+    let locale = 'en';
+    const api = await attachActorStateExtension(vm, {getLocale: () => locale});
+    assert.equal(vm.extensionManager.isExtensionLoaded(EXTENSION_ID), true);
+    const saveText = () => vm.runtime._blockInfo.find((info: {id: string}) => info.id === EXTENSION_ID)
+        .blocks.find((block: {info: {opcode: string}}) => block.info.opcode === 'save').info.text;
+    assert.match(saveText(), /^save/i);
+
+    locale = 'ja';
+    assert.equal(await attachActorStateExtension(vm, {getLocale: () => locale}), api);
+    assert.match(saveText(), /保存/);
+    api.apply('file', 'missing', vm.runtime.getTargetForStage());
+    assert.match(api.last().reason, /missing/);
+    assert.notEqual(api.last().reason, describe(api.last().problems, 'en'));
 });

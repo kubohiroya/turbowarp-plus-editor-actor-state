@@ -54,6 +54,8 @@ export type Vm = {
         addBuiltinExtension(id: string, extension: new (runtime: VmRuntime) => unknown): void;
         isExtensionLoaded(id: string): boolean;
         loadExtensionIdSync(id: string): void;
+        loadExtensionURL(id: string): Promise<unknown>;
+        refreshBlocks?(id?: string): Promise<unknown>;
     };
     emitWorkspaceUpdate(): void;
 };

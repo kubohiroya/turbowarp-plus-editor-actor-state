@@ -30,6 +30,8 @@ const api = registerActorStateExtension(vm, {locale: 'en'});
 vm.extensionManager.loadExtensionIdSync('twplusactorstate');
 ```
 
+An editor whose language can change calls `attachActorStateExtension(vm, {getLocale})` each time it attaches to a workspace instead: it registers the extension once per VM, loads it into the palette, and remakes the blocks when the extension is loaded already. Registering again only replaces the options.
+
 Pass `files` to keep the YAML files elsewhere, such as in the open project folder as well. `listStateFiles(runtime)` returns the files a project holds, for a host that writes them into a project folder.
 
 ## Project folders

@@ -10,6 +10,8 @@ export type Kind = 'file' | 'hat';
 export type Outcome = {ok: boolean; problems: Problem[]; reason: string};
 
 export type ActorStateOptions = {
+    /** An extension library can offer the blocks without loading them on workspace attachment. */
+    offer?: (id: string, provider: new () => {getInfo(): {id: string; name: string; color1: string}}) => void;
     /** The language of the block text and of the reasons. Defaults to English. */
     locale?: string;
     /** Read each time text is made, for a host whose language can change; wins over `locale`. */
@@ -229,7 +231,8 @@ export function registerActorStateExtension(vm: Vm, options: ActorStateOptions =
     for (const item of [...ITEMS.map(i => i.op), 'layer', 'variable', 'list']) {
         (ActorStateExtension.prototype as unknown as Record<string, () => void>)[item] = () => {};
     }
-    vm.extensionManager.addBuiltinExtension(EXTENSION_ID, ActorStateExtension);
+    if (options.offer) options.offer(EXTENSION_ID, ActorStateExtension);
+    else vm.extensionManager.addBuiltinExtension(EXTENSION_ID, ActorStateExtension);
     return api;
 }
 
@@ -237,12 +240,12 @@ type Registration = {options: ActorStateOptions; api: ActorStateApi; blockly?: B
 const registered = new WeakMap<object, Registration>();
 
 /**
- * Puts the blocks in the editor's palette, in the editor's language: registers the extension if
- * it is not yet, then loads it, or remakes its blocks when it is loaded already. A host calls this
- * each time it attaches to a workspace, so a language change reaches the blocks.
+ * Connect Scratch Blocks and refresh the language. Hosts with an extension library
+ * defer loading until the user selects the extension or opens a project using it.
  */
 export async function attachActorStateExtension(vm: Vm, options: AttachOptions = {}): Promise<ActorStateApi> {
     const {getBlockly, ...rest} = options;
+    rest.offer ??= registered.get(vm)?.options.offer;
     const api = registerActorStateExtension(vm, rest);
     const own = registered.get(vm)!;
     if (getBlockly) {
@@ -251,8 +254,8 @@ export async function attachActorStateExtension(vm: Vm, options: AttachOptions =
         if (own.options === rest) own.blockly = blockly;
     }
     const manager = vm.extensionManager;
-    if (!manager.isExtensionLoaded(EXTENSION_ID)) await manager.loadExtensionURL(EXTENSION_ID);
-    else await manager.refreshBlocks?.(EXTENSION_ID);
+    if (manager.isExtensionLoaded(EXTENSION_ID)) await manager.refreshBlocks?.(EXTENSION_ID);
+    else if (!rest.offer) await manager.loadExtensionURL(EXTENSION_ID);
     return api;
 }
 

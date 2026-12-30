@@ -504,3 +504,13 @@ test('the layer is kept relative to the other sprites, and applies above or belo
     assert.equal(order(), before);
     assert.equal(parse('kind: actor-state\nversion: 1\nlayer: 3\n').ok, false, 'a layer number is not a place');
 });
+
+test('workspace attachment leaves the library entry available without installing its blocks', async () => {
+    const vm = new VirtualMachine();
+    const offered = new Map();
+    registerActorStateExtension(vm, {offer: (id, provider) => offered.set(id, provider)});
+    await attachActorStateExtension(vm, {locale: 'ja'});
+    assert.equal(vm.extensionManager.isBuiltinExtension(EXTENSION_ID), false);
+    assert.equal(vm.extensionManager.isExtensionLoaded(EXTENSION_ID), false);
+    assert.equal(new (offered.get(EXTENSION_ID))().getInfo().name, 'アクターの状態');
+});
